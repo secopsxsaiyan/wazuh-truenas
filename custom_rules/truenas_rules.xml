@@ -146,6 +146,25 @@
     <group>truenas_event,</group>
   </rule>
 
+  <!-- TrueNAS 25.10+: middlewared error lines end in @cee:{"TNLOG": {...}} (the
+       traceback as JSON), so the '@cee:' JSON decoder claims them and truenas_app
+       is never set; 100361/100369 above can't fire. These are the same two rules
+       keyed on the TNLOG fields instead. Verified on 25.10.8. -->
+  <rule id="100387" level="8">
+    <if_sid>1002</if_sid>
+    <field name="TNLOG.type">\.+</field>
+    <match type="pcre2">(?i)zettarepl|replication|snapshot|cloud_?sync|rsync|scrub</match>
+    <description>TrueNAS data-protection job FAILED (replication/snapshot/cloud-sync)</description>
+    <group>truenas_storage,backup,data_protection,</group>
+    <mitre><id>T1490</id></mitre>
+  </rule>
+  <rule id="100386" level="4">
+    <if_sid>1002</if_sid>
+    <field name="TNLOG.type">\.+</field>
+    <description>TrueNAS middlewared error ($(TNLOG.type))</description>
+    <group>truenas_event,</group>
+  </rule>
+
   <!-- ===== SSH (program sshd-session) =====
        Dedicated decoders set canonical srcuser/srcip (real remote IPs) -> MISP IP-IOC rules
        100210/100211 auto-flag known-bad SSH sources, and same_source_ip frequency works. -->
@@ -371,6 +390,17 @@
     <description>TrueNAS: API key/token/credential operation ($(TNAUDIT.event_data)) by $(TNAUDIT.user) from $(TNAUDIT.addr).</description>
     <group>truenas_account,credential_access,</group>
     <mitre><id>T1098</id><id>T1098.001</id><id>T1552.001</id></mitre>
+  </rule>
+
+  <!-- TrueNAS 25.10: the web UI calls auth.generate_token with no parameters for
+       every browser session ("Generate authentication token for session"), so
+       that one case drops to L3. Tokens requested with parameters (scripts asking
+       for a TTL or attributes) and every other method above stay at L10. -->
+  <rule id="100388" level="3">
+    <if_sid>100371</if_sid>
+    <field name="TNAUDIT.event_data" type="pcre2">"method":\s*"auth\.generate_token",\s*"params":\s*\[\]</field>
+    <description>TrueNAS: web session token issued to $(TNAUDIT.user) from $(TNAUDIT.addr).</description>
+    <group>truenas_audit,authentication_success,</group>
   </rule>
 
   <!-- Account / group lifecycle change. -->

@@ -3,6 +3,37 @@
 All notable changes to this pack are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] — 2026-12-11
+
+Tested on TrueNAS SCALE 25.10.8 and Wazuh 4.14.11, delivered both straight to
+wazuh-remoted and through an rsyslog front end that writes per-host files read with
+`log_format syslog`.
+
+### Fixed
+- Decoders accept the line with or without the RFC 6587 octet count and `<PRI>`
+  (`^(?:\d+ )?(?:\x3c\d+\x3e)?1 <ts> true <app>`), so they also work when a syslog
+  server in front of Wazuh (rsyslog, syslog-ng) writes the messages to a file. The
+  anchors are pcre2 prematches; `\x3c`/`\x3e` stand for the angle brackets because a
+  literal `<` breaks the XML file itself.
+- TrueNAS 25.10 middlewared errors end in `@cee:{"TNLOG": {...}}`, so the `@cee:` JSON
+  decoder claims them and `truenas_app` is never set: `100361` (data-protection job
+  failed) and `100369` (middlewared error) could not fire. Added `100387` and `100386`,
+  the same rules keyed on `TNLOG.type`.
+
+### Added
+- `100388` (L3): on 25.10 the web UI calls `auth.generate_token` with no parameters for
+  every browser session, which raised `100371` at L10. Parameterised token requests, API
+  keys and the other credential methods stay at L10.
+- `tests/sample_logs.txt` (13 sanitized real lines from 25.10.8, including remoted's raw
+  form) and `tests/run-samples.sh`, which checks each line against its expected rule with
+  `wazuh-logtest`.
+
+### Notes
+- On 25.10 `TNAUDIT.addr` carries the real client address for API and web-UI actions
+  (only internal checks show `127.0.0.1`), so `100359` fires for each audited change made
+  from a browser or script. That's "a configuration change was made remotely", which is
+  worth seeing on a storage system; it is unchanged.
+
 ## [1.1.0] — 2026-10-26
 
 ### Added

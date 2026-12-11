@@ -29,7 +29,7 @@ source, the TrueNAS **alert system**:
 TrueNAS sends RFC5424 with **octet-counting framing** and an **ISO-8601 timestamp**. Wazuh's
 default pre-decoder can't parse that header, so `hostname`/`program_name` come back **empty** and
 **the stock `sshd`/`sudo`/`smartd` decoders never match**. These decoders re-parse the raw line
-(anchored on the `<octet> <PRI>1 <ts> true <app>` token sequence). Existing working content is
+(anchored on the `<octet> <PRI>1 <ts> true <app>` token sequence; the octet count and `<PRI>` are optional, so the decoders also work when rsyslog or syslog-ng in front of Wazuh writes the messages to a file). Existing working content is
 reused, not rebuilt: the stock generic error rule `1002` is chained off for storage errors, and
 the original `truenas` / `truenas-tnaudit` decoders are unchanged; a dedicated `truenas-zed`
 decoder is placed in front of the generic one only for ZFS event-daemon lines.
@@ -61,7 +61,7 @@ docker exec wazuh.manager sh -c "grep -rlE 'rule id=\"(1003(4[0-9]|5[0-9]|61|6[3
 ## Key facts ground-truthed from real data (1,194 audit events + general syslog)
 
 - `event=GENERIC` is **97%** of the audit feed (internal middleware, all localhost) → suppressed to L0.
-- `TNAUDIT.addr` is `127.0.0.1` for all but one event (middleware loopback self-view), so canonical
+- On 25.10, `TNAUDIT.addr` carries the real client address for API and web-UI actions (only internal checks show `127.0.0.1`). On earlier versions it was `127.0.0.1` for all but one event (middleware loopback self-view), so canonical
   `srcip` is mapped from the **SSH** stream (real routable IPs) where MISP/GeoIP correlation matters.
 - `TNAUDIT.event_data` / `svc_data` are double-encoded JSON **strings** (NOT dotted fields) → rules
   regex-match the whole string (e.g. `"method":\s*"pool\.dataset\.delete"`).
@@ -236,8 +236,10 @@ Regenerate after editing panels: `python3 gen_truenas_dashboard.py` (stdlib only
 
 ## Notes & tuning
 
-- **Validate decoders:** paste a sample into `wazuh-logtest`, e.g. a `@cee:{"TNAUDIT":...}` line or a
-  `sshd-session ... Failed password for X from Y port N` line.
+- **Validate decoders:** `sudo ./tests/run-samples.sh tests/sample_logs.txt` runs every sample through
+  `wazuh-logtest` and checks it against its expected rule. Or paste a single line into `wazuh-logtest`.
+- **TrueNAS 25.10:** middlewared errors arrive as `@cee:{"TNLOG":...}` JSON and are matched by `100386`/`100387`
+  (the TNLOG twins of `100369`/`100361`). The web UI's per-session token is de-rated by `100388`.
 - **Brute-force thresholds** (`100365` 5/120s SSH, `100352` 6/180s middleware) are conservative;
   tune to your environment (3/30s if internal-only).
 - **Storage health** is forward-looking and depends on TrueNAS forwarding `smartd`/`zed`/`kernel`
@@ -251,7 +253,7 @@ Regenerate after editing panels: `python3 gen_truenas_dashboard.py` (stdlib only
   zettarepl/replication/snapshot/cloud-sync/rsync/scrub that also contain a stock "bad word"
   (`error`, `failed`, ...). Lines without one stay at the generic middleware level.
 - **Decoder gotchas** (verified on 4.14.5) are documented inline in `truenas_decoders.xml`: pcre2
-  prematch needed for general syslog; a child decoder suppresses a parent's `plugin_decoder`;
+  prematch needed for general syslog (a literal `<` in a pattern breaks the XML; use `\x3c`); a child decoder suppresses a parent's `plugin_decoder`;
   `event_data` is an opaque JSON string.
 
 ## Disclaimer

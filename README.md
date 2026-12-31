@@ -1,5 +1,7 @@
 # TrueNAS SCALE → Wazuh: custom decoders, alert rules & dashboard
 
+> **Unmaintained:** this pack is no longer updated or supported. Forks are welcome.
+
 Custom Wazuh content that ingests **TrueNAS SCALE** security telemetry over syslog, classifies it
 into Wazuh alerts (with MITRE ATT&CK tags and noise suppression), and ships a ready-made
 **"TrueNAS Audit & Threats"** dashboard.
@@ -49,11 +51,11 @@ poller/
   tests/test_truenas_alerts.py    # unit tests (no network): python3 -m unittest discover -s poller/tests
 ```
 
-**Rule IDs used:** `100340–100359`, `100361`, `100363–100385`, `100395`, `101443`,
+**Rule IDs used:** `100340–100359`, `100361`, `100363–100388`, `100395`, `101443`,
 `101454–101461`, `101466`. Check for collisions with your existing custom rules before installing:
 
 ```bash
-docker exec wazuh.manager sh -c "grep -rlE 'rule id=\"(1003(4[0-9]|5[0-9]|61|6[3-9]|7[0-9]|8[0-5]|95)|101443|10145[4-9]|10146[01]|101466)\"' \
+docker exec wazuh.manager sh -c "grep -rlE 'rule id=\"(1003(4[0-9]|5[0-9]|61|6[3-9]|7[0-9]|8[0-8]|95)|101443|10145[4-9]|10146[01]|101466)\"' \
   /var/ossec/etc/rules/ | grep -v '/truenas_rules.xml$'"   # expect no output
 ```
 (Any file listed already uses one of these IDs — renumber one side.)
@@ -112,6 +114,9 @@ failures, and remote API calls. SSH, sudo, METHOD_CALL categories and storage he
 | 100385 | 10 | storage / I-O error (smartd/zed/kernel, via stock 1002) | |
 | 100361 | 8 | middlewared **replication / snapshot / cloud-sync job failed** (via stock 1002) | T1490 |
 | 100369 | 4 | other middlewared error line (via stock 1002) | |
+| 100387 | 8 | 25.10 `TNLOG` form of 100361 | T1490 |
+| 100386 | 4 | 25.10 `TNLOG` form of 100369 | |
+| 100388 | 3 | 25.10 web UI session token issued (child of 100371) | |
 
 ### TrueNAS alert system (poller, JSON feed)
 

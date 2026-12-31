@@ -27,7 +27,7 @@
   100383/100384/100385 + zed 100349/100354/101443, SSH brute force 100365, data-protection job
   failure 100361, failed destructive call 100395. These fire when the corresponding event occurs.
 
-  ID RANGES: 100340-100359, 100361, 100363-100385, 100369, 100395, 101443, 101454-101461, 101466.
+  ID RANGES: 100340-100359, 100361, 100363-100388, 100395, 101443, 101454-101461, 101466.
 -->
 
 <group name="truenas,syslog,">
@@ -395,10 +395,11 @@
   <!-- TrueNAS 25.10: the web UI calls auth.generate_token with no parameters for
        every browser session ("Generate authentication token for session"), so
        that one case drops to L3. Tokens requested with parameters (scripts asking
-       for a TTL or attributes) and every other method above stay at L10. -->
+       for a TTL or attributes), failed requests and every other method above stay at L10. -->
   <rule id="100388" level="3">
     <if_sid>100371</if_sid>
     <field name="TNAUDIT.event_data" type="pcre2">"method":\s*"auth\.generate_token",\s*"params":\s*\[\]</field>
+    <field name="TNAUDIT.success">^true$</field>
     <description>TrueNAS: web session token issued to $(TNAUDIT.user) from $(TNAUDIT.addr).</description>
     <group>truenas_audit,authentication_success,</group>
   </rule>

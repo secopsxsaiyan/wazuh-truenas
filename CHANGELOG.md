@@ -3,6 +3,15 @@
 All notable changes to this pack are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.1] — 2026-12-31
+
+Final release: this pack is no longer maintained.
+
+### Fixed
+- `100388` only matches successful token requests; a failed one stays at `100371` (L10).
+- README and rules header list the rule IDs added in 1.2.0 (`100386`-`100388`), and the README
+  collision check covers them.
+
 ## [1.2.0] — 2026-12-11
 
 Tested on TrueNAS SCALE 25.10.8 and Wazuh 4.14.11, delivered both straight to

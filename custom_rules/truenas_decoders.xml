@@ -19,10 +19,11 @@
     EMPTY and no stock decoder matches. These decoders re-parse the raw line.
 
   HARD-WON os_regex / Wazuh gotchas verified on 4.14.5 (all cost a reload to discover):
-    1. pcre2 <prematch> on a first-level decoder (no <program_name>) does NOT reliably match.
-       Use native os_regex (like the stock web-accesslog decoder, which DOES match these lines).
-    2. os_regex chokes on a literal '<PRI>' sub-pattern ('<\d+>'); match each leading token with
-       \S+ instead (\S matches the '<86>1' bytes fine; only the literal angle-bracket pattern fails).
+    1. (Revised in 1.2.0, verified on 4.14.11) pcre2 <prematch> on a first-level decoder works;
+       the anchors below use it so the octet count and <PRI> can be optional (rsyslog/syslog-ng
+       in front of Wazuh write the line without them).
+    2. A literal '<' inside a pattern breaks the XML file itself (analysisd: "Element not
+       closed"). In pcre2 write the angle brackets as \x3c and \x3e.
     3. The prematch + regex must be '^'-anchored for field extraction to fire.
     4. A decoder that is a PARENT (has child decoders) does NOT run its own <regex>/<order> — it is
        only a prematch gate. So 'truenas' (which extracts truenas_app via its own <regex>/<order>)
@@ -67,13 +68,13 @@
 
 <!-- (2) TrueNAS SSH (program 'sshd-session').  Separate first-level decoders, ordered BEFORE
         'truenas' so the specific prematch wins; each extracts canonical srcuser/srcip.
-        program_name is NOT usable here (empty due to the ISO8601 pre-decoder miss, gotcha #2),
+        program_name is NOT usable here (empty due to the ISO8601 pre-decoder miss),
         so we anchor on the raw octet/PRI/ts/host/app token sequence like 'truenas' does.
         Rules key on these via <decoded_as>. -->
 
 <!-- (2a) Accepted login:  "... true sshd-session <pid> - - Accepted <method> for <user> from <ip> port .." -->
 <decoder name="truenas-sshd-accept">
-  <prematch>^\d+ \S+ \d\d\d\d-\d\d-\d\dT\S+ true sshd-session \S+ \S+ \S+ Accepted </prematch>
+  <prematch type="pcre2">^(?:\d+ )?(?:\x3c\d+\x3e)?1 \d{4}-\d{2}-\d{2}T\S+ true sshd-session \S+ \S+ \S+ Accepted </prematch>
   <regex offset="after_prematch">^\S+ for (\S+) from (\S+) port</regex>
   <order>srcuser,srcip</order>
 </decoder>
@@ -83,7 +84,7 @@
          one decoder is sufficient for brute-force detection. The optional "invalid user " infix is
          skipped so srcuser captures the actual attempted username in both shapes. -->
 <decoder name="truenas-sshd-fail">
-  <prematch type="pcre2">^\d+ \S+ \d{4}-\d{2}-\d{2}T\S+ true sshd-session \S+ \S+ \S+ Failed </prematch>
+  <prematch type="pcre2">^(?:\d+ )?(?:\x3c\d+\x3e)?1 \d{4}-\d{2}-\d{2}T\S+ true sshd-session \S+ \S+ \S+ Failed </prematch>
   <regex offset="after_prematch" type="pcre2">^\S+ for (?:invalid user )?(\S+) from (\S+) port</regex>
   <order>srcuser,srcip</order>
 </decoder>
@@ -100,11 +101,11 @@
         Fields: truenas_app, truenas.zed_eid, truenas.zed_class, truenas.pool, truenas.vdev_path,
         truenas.vdev_state. -->
 <decoder name="truenas-zed">
-  <prematch>^\d+ \S+ \d\d\d\d-\d\d-\d\dT\S+ true zed </prematch>
+  <prematch type="pcre2">^(?:\d+ )?(?:\x3c\d+\x3e)?1 \d{4}-\d{2}-\d{2}T\S+ true zed </prematch>
 </decoder>
 <decoder name="truenas-zed-fields">
   <parent>truenas-zed</parent>
-  <regex type="pcre2">^\d+ \S+ \S+ true (zed) \S+ \S+ \S+ eid=(\d+) class=(\S+)</regex>
+  <regex type="pcre2">^(?:\d+ )?(?:\x3c\d+\x3e)?1 \S+ true (zed) \S+ \S+ \S+ eid=(\d+) class=(\S+)</regex>
   <order>truenas_app,truenas.zed_eid,truenas.zed_class</order>
 </decoder>
 <decoder name="truenas-zed-fields">
@@ -127,7 +128,7 @@
         the app-name into truenas_app. Childless, so its <regex> runs. Ordered LAST so the specific
         @cee/sshd decoders win first. Unchanged from the original working decoder. -->
 <decoder name="truenas">
-  <prematch>^\d+ \S+ \d\d\d\d-\d\d-\d\dT\S+ true </prematch>
+  <prematch type="pcre2">^(?:\d+ )?(?:\x3c\d+\x3e)?1 \d{4}-\d{2}-\d{2}T\S+ true </prematch>
   <regex offset="after_prematch">^(\S+)</regex>
   <order>truenas_app</order>
 </decoder>
